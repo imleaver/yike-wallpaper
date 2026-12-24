@@ -12,20 +12,27 @@ This is an unofficial project, not affiliated with or endorsed by Baidu.
 
 ## Install
 
-Needs macOS 15 or later, Apple's command line tools (`xcode-select --install`) and a logged-in `yike`:
+Needs macOS 15 or later, Apple silicon or Intel. In Terminal:
 
 ```sh
-curl -fsSL https://github.com/imleaver/yike-cli/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh
 ~/.local/bin/yike login
-git clone https://github.com/imleaver/yike-wallpaper.git
-cd yike-wallpaper
-./install.sh
 ```
 
-This builds `Yike Wallpaper.app` into `~/Applications` and starts it now and at every login. Open **Yike Wallpaper** from
-Spotlight, tick an album and press **Sync Now**. The first photos take a few minutes.
+This puts `Yike Wallpaper.app` in `~/Applications`, starts it now and at every login, and adds the
+[yike](https://github.com/imleaver/yike-cli) command if you do not have it. Open **Yike Wallpaper** from Spotlight, tick an album
+and press **Sync Now**. The first photos take a few minutes.
 
-`./install.sh remove` takes the app away; your photos and settings stay.
+Run the same line again to update. To take the app away and keep your photos and settings:
+
+```sh
+curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh -s remove
+```
+
+The app is not signed with an Apple developer certificate, so macOS blocks a copy downloaded in a browser until you allow it in
+System Settings, Privacy & Security.
+
+To build it yourself you need Apple's command line tools (`xcode-select --install`): clone this repository and run `./install.sh`.
 
 ## Use
 

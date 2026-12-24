@@ -1,0 +1,43 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./build.sh dist
+      - name: Check
+        run: |
+          B="dist/Yike Wallpaper.app/Contents/MacOS/yike-wallpaper"
+          lipo -archs "$B"
+          export YIKE_WALLPAPER_HOME="$PWD/check"
+          "$B" status
+          "$B" every 2 weeks | grep -x "Changes every 2 weeks"
+          "$B" every never | grep -x "Changes never by itself"
+          if "$B" every 5 years; then exit 1; fi
+          ls "dist/Yike Wallpaper.app/Contents/Resources/icon.icns"
+      - run: |
+          cd dist
+          ditto -ck --keepParent "Yike Wallpaper.app" Yike-Wallpaper.zip
+          shasum -a 256 Yike-Wallpaper.zip | tee SHA256SUMS
+      - if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          grep -qx "version=${TAG#v}" build.sh || { echo "tag $TAG does not match the version in build.sh"; exit 1; }
+          gh release create "$TAG" --verify-tag --title "Yike Wallpaper $TAG" --notes-file .github/release-notes.md \
+            dist/Yike-Wallpaper.zip dist/SHA256SUMS install.sh

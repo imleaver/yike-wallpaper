@@ -1,46 +1,49 @@
 #!/bin/sh
-# Builds Yike Wallpaper.app into ~/Applications (with a yike-wallpaper command in ~/.local/bin) and starts it now and at every login.
-# "./install.sh remove" stops it and takes the login item away; photos and settings stay.
+# Installs Yike Wallpaper.app into ~/Applications, with a yike-wallpaper command in ~/.local/bin, and starts it now and
+# at every login. Run from the source folder it builds the app; otherwise it downloads the latest release.
+# "remove" as the argument stops it and takes the app away; photos and settings stay.
 set -eu
-cd "$(dirname "$0")"
-command -v swiftc >/dev/null || { echo "Install Apple's command line tools first: xcode-select --install" >&2; exit 1; }
-[ "${1:-}" = remove ] || [ -x "$HOME/.local/bin/yike" ] || { echo "Install the yike command first: https://github.com/imleaver/yike-cli" >&2; exit 1; }
-id=com.leaver.yike-wallpaper
-bin="$HOME/.local/bin/yike-wallpaper"
-app="$HOME/Applications/Yike Wallpaper.app"
-plist="$HOME/Library/LaunchAgents/$id.plist"
-support="$HOME/Library/Application Support/yike-wallpaper"
-launchctl bootout "gui/$(id -u)/$id" 2>/dev/null || true
-# A copy opened by hand is not stopped by launchctl; wait for either to finish before starting the new one.
-pkill -f "MacOS/yike-wallpaper" 2>/dev/null || true
-for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "MacOS/yike-wallpaper" >/dev/null || break; sleep 0.5; done
-if [ "${1:-}" = remove ]; then rm -f "$plist" "$bin"; rm -rf "$app"; echo "Stopped. Choose another wallpaper in System Settings."; exit 0; fi
-mkdir -p "$HOME/.local/bin" "$support"
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-new="$tmp/Yike Wallpaper.app"
-mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources" "$HOME/Applications"
-swiftc -O -swift-version 5 main.swift window.swift -o "$new/Contents/MacOS/yike-wallpaper"
-swift icon.swift "$tmp/icon.iconset" && iconutil -c icns "$tmp/icon.iconset" -o "$new/Contents/Resources/icon.icns"
-cat > "$new/Contents/Info.plist" <<P
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>$id</string>
-  <key>CFBundleName</key><string>Yike Wallpaper</string>
-  <key>CFBundleExecutable</key><string>yike-wallpaper</string>
-  <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1</string>
-  <key>CFBundleVersion</key><string>2</string>
-  <key>LSMinimumSystemVersion</key><string>15.0</string>
-  <key>LSUIElement</key><true/>
-  <key>NSHighResolutionCapable</key><true/>
-</dict></plist>
-P
-codesign --force --sign - "$new"
-rm -rf "$app"; mv "$new" "$app"
-ln -sf "$app/Contents/MacOS/yike-wallpaper" "$bin"
-cat > "$plist" <<P
+main() {
+  id=com.leaver.yike-wallpaper
+  repo=https://github.com/imleaver
+  bin="$HOME/.local/bin/yike-wallpaper"
+  app="$HOME/Applications/Yike Wallpaper.app"
+  plist="$HOME/Library/LaunchAgents/$id.plist"
+  support="$HOME/Library/Application Support/yike-wallpaper"
+  here=$(dirname "$0")
+
+  if [ "${1:-}" = remove ]; then
+    stop
+    rm -f "$plist" "$bin"; rm -rf "$app"
+    echo "Removed. Choose another wallpaper in System Settings."
+    return
+  fi
+  [ "$(uname -s)" = Darwin ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || { echo "Yike Wallpaper needs macOS 15 or later." >&2; exit 1; }
+
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  if [ "$(basename "$0")" = install.sh ] && [ -f "$here/build.sh" ]; then
+    command -v swiftc >/dev/null || { echo "Install Apple's command line tools first: xcode-select --install" >&2; exit 1; }
+    sh "$here/build.sh" "$tmp/x"
+  else
+    base=$repo/yike-wallpaper/releases/latest/download
+    curl -fsSL "$base/Yike-Wallpaper.zip" -o "$tmp/Yike-Wallpaper.zip"
+    curl -fsSL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
+    (cd "$tmp" && shasum -a 256 -c SHA256SUMS >/dev/null) || { echo "Checksum mismatch; nothing was installed." >&2; exit 1; }
+    ditto -xk "$tmp/Yike-Wallpaper.zip" "$tmp/x"
+    codesign --verify "$tmp/x/Yike Wallpaper.app"
+  fi
+  if [ ! -x "$HOME/.local/bin/yike" ]; then
+    echo "Installing the yike command, which fetches the photos..."
+    curl -fsSL "$repo/yike-cli/releases/latest/download/install.sh" | YIKE_BIN_DIR="$HOME/.local/bin" sh
+  fi
+
+  stop
+  mkdir -p "$HOME/.local/bin" "$HOME/Applications" "$HOME/Library/LaunchAgents" "$support"
+  rm -rf "$app"
+  mv "$tmp/x/Yike Wallpaper.app" "$app"
+  ln -sf "$app/Contents/MacOS/yike-wallpaper" "$bin"
+  cat > "$plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -53,7 +56,16 @@ cat > "$plist" <<P
   <key>StandardErrorPath</key><string>$support/log.txt</string>
 </dict></plist>
 P
-plutil -lint -s "$plist"
-sleep 1
-launchctl bootstrap "gui/$(id -u)" "$plist"
-echo "Installed. Open Yike Wallpaper from Spotlight, or use the photo icon in the menu bar."
+  plutil -lint -s "$plist"
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+  echo "Installed. Open Yike Wallpaper from Spotlight."
+  [ -f "${YIKE_HOME:-$HOME/.config/yike}/session.cookies" ] || echo "First log in to 一刻相册:  ~/.local/bin/yike login"
+}
+stop() {
+  launchctl bootout "gui/$(id -u)/$id" 2>/dev/null || true
+  # A copy opened by hand is not stopped by launchctl; wait for either to finish.
+  pkill -f "MacOS/yike-wallpaper" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "MacOS/yike-wallpaper" >/dev/null || break; sleep 0.5; done
+  sleep 1
+}
+main "$@"

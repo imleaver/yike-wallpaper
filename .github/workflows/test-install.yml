@@ -1,0 +1,25 @@
+name: test-install
+
+# Runs the published installer on clean Macs. Start it by hand after a release.
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - run: |
+          uname -m
+          curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh
+          sleep 5
+          pgrep -fl "MacOS/yike-wallpaper agent"
+          ~/.local/bin/yike-wallpaper status
+          ~/.local/bin/yike --version
+          curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh -s remove
+          if pgrep -f "MacOS/yike-wallpaper"; then exit 1; fi
+          test ! -e "$HOME/Applications/Yike Wallpaper.app"
