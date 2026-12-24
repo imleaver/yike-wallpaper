@@ -54,7 +54,7 @@ final class Model: ObservableObject {
 
 struct Thumb: View {
     let model: Model, photo: Photo, size: Int
-    @State var img: NSImage?
+    @SwiftUI.State var img: NSImage?
     var body: some View {
         Color.gray.opacity(0.15).overlay { if let img { Image(nsImage: img).resizable().scaledToFill() } }.clipped()
             .task(id: photo.fsid) {
@@ -70,8 +70,8 @@ extension Source: Identifiable {}
 
 struct Frequency: View {
     @ObservedObject var model: Model
-    @State var n = 1
-    @State var unit: Unit? = .hour  // nil = never
+    @SwiftUI.State var n = 1
+    @SwiftUI.State var unit: Unit? = .hour  // nil = never
     var minutes: Int { unit.map { max(1, min(n, 999)) * $0.rawValue } ?? 0 }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -108,7 +108,7 @@ struct Frequency: View {
 
 struct RemoteThumb: View {
     let model: Model, item: Candidate
-    @State var img: NSImage?
+    @SwiftUI.State var img: NSImage?
     var body: some View {
         Color.gray.opacity(0.15).overlay { if let img { Image(nsImage: img).resizable().scaledToFill() } }.clipped()
             .task(id: item.fsid) {
@@ -123,14 +123,14 @@ struct RemoteThumb: View {
 /// Choose photos by hand, from one album or from everything.
 struct Browser: View {
     @ObservedObject var model: Model
-    @State var source: Source
-    @State var items: [Candidate] = []
-    @State var picked: [String: Candidate] = [:]
-    @State var limit = 0
-    @State var more = false
-    @State var loading = false
-    @State var adding = false
-    @State var note: String?
+    @SwiftUI.State var source: Source
+    @SwiftUI.State var items: [Candidate] = []
+    @SwiftUI.State var picked: [String: Candidate] = [:]
+    @SwiftUI.State var limit = 0
+    @SwiftUI.State var more = false
+    @SwiftUI.State var loading = false
+    @SwiftUI.State var adding = false
+    @SwiftUI.State var note: String?
     @Environment(\.dismiss) var dismiss
     let step = 100
     var have: Set<String> { Set(model.state.photos.filter(\.kept).map(\.fsid)) }
@@ -214,7 +214,7 @@ struct Panel: View {
     @ObservedObject var model: Model
     let tick = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
     var current: Photo? { model.state.photos.first { $0.fsid == model.state.current } }
-    @State var browse: Source?
+    @SwiftUI.State var browse: Source?
 
     var body: some View {
         HStack(spacing: 0) {
