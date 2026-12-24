@@ -40,6 +40,7 @@ struct State: Codable, Equatable {
     var current: String?
     var changed = Date.distantPast, synced = Date.distantPast, tried = Date.distantPast
     var paused = false, problem: String?
+    var note: String?            // about the last sync, when it found too little
 }
 
 let fm = FileManager.default
@@ -72,7 +73,7 @@ func state() -> State { (try? load(State.self, stateFile)) ?? State() }
 func locked<T>(_ name: String, wait: Bool = true, _ body: () throws -> T) throws -> T {
     let fd = open(support.appendingPathComponent(name + ".lock").path, O_CREAT | O_RDWR, 0o600)
     defer { close(fd) }
-    guard flock(fd, LOCK_EX | (wait ? 0 : LOCK_NB)) == 0 else { throw Failure(description: "a \(name) is already running") }
+    guard flock(fd, LOCK_EX | (wait ? 0 : LOCK_NB)) == 0 else { throw Failure(description: "\(name) is already running") }
     return try body()
 }
 /// The menu bar app, the sync and the commands are separate processes, so every change goes through here.
@@ -320,21 +321,33 @@ func syncNow(_ c: Config) throws {
         log("\(src.name): \(all.count) photos, \(ok.count) new landscape ones")
         if !ok.isEmpty { pools.append((src.weight, ok.shuffled())) }
     }
-    // At most two photos a day, hours apart, so a burst does not fill the rotation.
+    // Spread the choice out in time: at first two photos a day, hours apart. When that is not enough, allow more
+    // from the same day, but never near-identical shots taken moments apart.
+    let spacing: [(hours: Double, perDay: Int)] = [(3, 2), (0.5, 5), (1.0 / 12, 15)]
+    var step = 0, later: [(weight: Double, items: [Candidate])] = []
     var times: [Date] = auto.compactMap { when($0.taken) }
     func crowded(_ x: Candidate) -> Bool {
         guard let t = when(x.taken) else { return false }
-        return times.contains { abs($0.timeIntervalSince(t)) < 3 * 3600 } || times.filter { abs($0.timeIntervalSince(t)) < 12 * 3600 }.count >= 2
+        return times.contains { abs($0.timeIntervalSince(t)) < spacing[step].hours * 3600 } || times.filter { abs($0.timeIntervalSince(t)) < 12 * 3600 }.count >= spacing[step].perDay
+    }
+    func postpone(_ x: Candidate) {
+        if let i = later.firstIndex(where: { $0.items[0].source == x.source }) { later[i].items.append(x) }
+        else { later.append((c.sources.first { $0.name == x.source }?.weight ?? 1, [x])) }
     }
     var got = 0, tried = 0, failures = 0
-    while got < want, tried < 1200, !pools.isEmpty {
+    while got < want, tried < 1200 {
+        if pools.isEmpty {
+            if later.isEmpty || step == spacing.count - 1 { break }
+            step += 1; pools = later; later = []
+            log("allowing photos closer together")
+        }
         var batch: [Candidate] = []
         while batch.count < 8, !pools.isEmpty {
             var r = Double.random(in: 0..<pools.map(\.weight).reduce(0, +)), i = 0
             while i < pools.count - 1, r >= pools[i].weight { r -= pools[i].weight; i += 1 }
             let x = pools[i].items.removeLast()
             if pools[i].items.isEmpty { pools.remove(at: i) }
-            if !crowded(x) { batch.append(x) }
+            if crowded(x) { postpone(x) } else { batch.append(x) }
         }
         tried += batch.count
         var looks = [Look?](repeating: nil, count: batch.count)
@@ -346,17 +359,20 @@ func syncNow(_ c: Config) throws {
                 m.withLock { looks[i] = l }
             }
         }
-        if looks.allSatisfy({ $0 == nil }) { failures += 1; if failures == 3 { throw Failure(description: "previews are not loading") } }
+        if !batch.isEmpty, looks.allSatisfy({ $0 == nil }) { failures += 1; if failures == 3 { throw Failure(description: "previews are not loading") } }
         var no: [String] = [], good: [Candidate] = []
         for (x, l) in zip(batch, looks) {
             guard let l else { continue }
             if l.why != nil { no.append(x.fsid); continue }
-            if got + good.count < want, !crowded(x) { good.append(x); if let t = when(x.taken) { times.append(t) } }
+            if crowded(x) { postpone(x) }
+            else if got + good.count < want { good.append(x); if let t = when(x.taken) { times.append(t) } }
         }
         got += try fetchAll(c, good)
         try change { $0.rejected.formUnion(no) }
     }
     log("looked at \(tried) photos, added \(got)")
+    let short = !c.sources.isEmpty && auto.count + got < c.keep
+    try change { $0.note = short ? "The ticked albums have no more suitable photos that differ enough. Tick another album, or use Add Photos…" : nil }
 
     // 3. Make room: drop the ones seen most, never the current one or album photos.
     let gone: [Photo] = try change { s in
@@ -449,7 +465,7 @@ func status() {
     if let c = try? config() { print("changes:      \(every(c.minutes))") }
     print("last change:  \(s.changed == .distantPast ? "never" : s.changed.formatted())\(s.paused ? " (paused)" : "")")
     print("last sync:    \(s.synced == .distantPast ? "never" : s.synced.formatted())")
-    if let e = s.problem { print("problem:      \(e)") }
+    if let e = s.problem { print("problem:      \(e)") } else if let n = s.note { print("note:         \(n)") }
 }
 
 // MARK: - Menu bar app
@@ -561,8 +577,8 @@ do {
     if !fm.fileExists(atPath: configFile.path) { try save(Config(), configFile) }
     switch args.first ?? (inApp ? "agent" : "help") {
     case "agent":
-        if args.isEmpty && isLocked("agent") {  // already running: ask that one for its window
-            DistributedNotificationCenter.default().postNotificationName(showWindow, object: nil, userInfo: nil, deliverImmediately: true)
+        if isLocked("agent") {  // already running: ask that one for its window, unless this is the login item
+            if args.isEmpty { DistributedNotificationCenter.default().postNotificationName(showWindow, object: nil, userInfo: nil, deliverImmediately: true) }
             break
         }
         try locked("agent", wait: false) {

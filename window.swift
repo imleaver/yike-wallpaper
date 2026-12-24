@@ -284,6 +284,7 @@ struct Panel: View {
                 Text(model.state.synced == .distantPast ? "Not synced yet" : "Synced " + model.state.synced.formatted(.relative(presentation: .named))).font(.callout).foregroundStyle(.secondary)
             }
             if let p = model.state.problem { Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout).lineLimit(4) }
+            else if let n = model.state.note { Label(n, systemImage: "info.circle").foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true) }
             Divider()
             Text("Automatic photos from").font(.headline)
             Text("Turning one off removes its photos right away. Turning one on brings photos in with the next sync.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
