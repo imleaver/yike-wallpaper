@@ -12,3 +12,5 @@ The installer also adds the [yike](https://github.com/imleaver/yike-cli) command
 
 The app is not signed with an Apple developer certificate. The installer above works without a warning; if you download the zip in a
 browser instead, macOS will block the first launch until you allow it in System Settings, Privacy & Security.
+
+New in v1.1.0: Apple silicon only. Intel Macs can still use [v1.0.0](https://github.com/imleaver/yike-wallpaper/releases/tag/v1.0.0), which gets no further updates.

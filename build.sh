@@ -2,7 +2,7 @@
 # Builds "Yike Wallpaper.app" for Apple silicon into the folder given (default: build).
 set -eu
 cd "$(dirname "$0")"
-version=1.0.0
+version=1.1.0
 out=${1:-build}
 app="$out/Yike Wallpaper.app"
 tmp=$(mktemp -d)
