@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "Yike Wallpaper.app" for Apple silicon and Intel into the folder given (default: build).
+# Builds "Yike Wallpaper.app" for Apple silicon into the folder given (default: build).
 set -eu
 cd "$(dirname "$0")"
 version=1.0.0
@@ -9,12 +9,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -suppress-warnings -target "$arch-apple-macos15.0" main.swift window.swift -o "$tmp/$arch" &
-done
+swiftc -O -swift-version 5 -suppress-warnings -target arm64-apple-macos15.0 main.swift window.swift -o "$app/Contents/MacOS/yike-wallpaper"
 swift icon.swift "$tmp/icon.iconset"
-wait
-lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/yike-wallpaper"
 iconutil -c icns "$tmp/icon.iconset" -o "$app/Contents/Resources/icon.icns"
 cp LICENSE "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<P

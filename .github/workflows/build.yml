@@ -21,7 +21,7 @@ jobs:
       - name: Check
         run: |
           B="dist/Yike Wallpaper.app/Contents/MacOS/yike-wallpaper"
-          lipo -archs "$B"
+          [ "$(lipo -archs "$B")" = arm64 ]
           export YIKE_WALLPAPER_HOME="$PWD/check"
           "$B" status
           "$B" every 2 weeks | grep -x "Changes every 2 weeks"

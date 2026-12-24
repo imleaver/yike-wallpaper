@@ -19,6 +19,8 @@ main() {
     return
   fi
   [ "$(uname -s)" = Darwin ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || { echo "Yike Wallpaper needs macOS 15 or later." >&2; exit 1; }
+  # Not uname -m, which says x86_64 in a Terminal running under Rosetta.
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || { echo "Yike Wallpaper needs a Mac with Apple silicon (M1 or later)." >&2; exit 1; }
 
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT

@@ -1,6 +1,6 @@
 A Mac app that rotates your photos from 一刻相册 (photo.baidu.com) as the desktop wallpaper. Unofficial, not affiliated with Baidu.
 
-Needs macOS 15 or later, Apple silicon or Intel. In Terminal:
+Needs macOS 15 or later on a Mac with Apple silicon (M1 or later). In Terminal:
 
 ```sh
 curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh

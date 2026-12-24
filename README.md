@@ -12,7 +12,7 @@ This is an unofficial project, not affiliated with or endorsed by Baidu.
 
 ## Install
 
-Needs macOS 15 or later, Apple silicon or Intel. In Terminal:
+Needs macOS 15 or later on a Mac with Apple silicon (M1 or later). In Terminal:
 
 ```sh
 curl -fsSL https://github.com/imleaver/yike-wallpaper/releases/latest/download/install.sh | sh

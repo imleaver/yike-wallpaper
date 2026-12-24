@@ -1,17 +1,13 @@
 name: test-install
 
-# Runs the published installer on clean Macs. Start it by hand after a release.
+# Runs the published installer on a clean Mac. Start it by hand after a release.
 on: workflow_dispatch
 
 permissions: {}
 
 jobs:
   install:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     steps:
       - run: |
           uname -m
